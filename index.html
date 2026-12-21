@@ -10084,6 +10084,21 @@
   if (set.memoryKey == null) set.memoryKey = "";
   if (set.storyContextTokens == null) set.storyContextTokens = "auto";
   if (set.memoryContextTokens == null) set.memoryContextTokens = "auto";
+  /* Add the built-in Venice free narrative model to existing browser settings.
+     Existing users keep their current model selection and API keys. */
+  try {
+    const openrouter = set.endpoints.find((e) => e && e.id === "openrouter");
+    const veniceId = "cognitivecomputations/dolphin-mistral-24b-venice-edition:free";
+    if (openrouter && Array.isArray(openrouter.models) && !openrouter.models.some((m) => m && m.id === veniceId)) {
+      openrouter.models.push({
+        label: "Venice Uncensored (free, 32K)",
+        id: veniceId,
+        reasoning: false,
+        vision: false
+      });
+      saveSet();
+    }
+  } catch (e) {}
   try { saveSet(); } catch (e) {}
   /* Переезд встроенного эндпоинта Pollinations на единый API gen.pollinations.ai:
      ключ выдаётся через GitHub (enter.pollinations.ai → Sign in with GitHub → Keys).
