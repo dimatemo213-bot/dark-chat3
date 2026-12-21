@@ -3,9 +3,12 @@
    no extra API key and no changes to the separate memory model. */
 (function (root) {
   "use strict";
-  const MODEL_ID = "nvidia/nemotron-3.5-lightning:free";
+  const MODEL_IDS = Object.freeze([
+    "nvidia/nemotron-3.5-lightning:free",
+    "cognitivecomputations/dolphin-mistral-24b-venice-edition:free"
+  ]);
   function isNarrativeModel(model) {
-    return !!model && String(model.id || "") === MODEL_ID;
+    return !!model && MODEL_IDS.includes(String(model.id || ""));
   }
   function requestOptions(model) {
     if (!isNarrativeModel(model)) return null;
