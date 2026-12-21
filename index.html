@@ -2380,6 +2380,9 @@
 </div>
 
 <script src="src/demo-data.js"></script>
+<script src="src/narrative-provider.js"></script>
+<script src="src/narrative-context.js"></script>
+<script src="src/narrative-engine.js"></script>
 <script>
 (function () {
   const CHAT_KEY = "dark-chat-no-buttons-v1";
@@ -8300,10 +8303,11 @@
     sys += "\n" + coreRulesBlock(engSys);
     if (delegatedMemory) {
       const ruNarrative = !engSys && (!set || !set.ui || ((set.ui.lang || "ru") === "ru"));
-      const narrativeProtocol = ruNarrative
-        ? "\n[ПРАВИЛА ПОВЕСТВОВАНИЯ:\n1. Сначала определи конкретное действие, вопрос или реплику игрока в последнем сообщении и дай на него прямую реакцию. Не пропускай ход игрока и не подменяй его намерение.\n2. Никогда не описывай мысли, решения, слова или новые действия персонажа игрока за него. Можно описывать только внешние последствия и ощущения, непосредственно вызванные уже указанным действием.\n3. NPC — самостоятельные персонажи: у каждого свой характер, знания, цели и отношение к происходящему. Они могут сами говорить, отвечать, двигаться и принимать небольшие логичные решения в рамках текущей сцены. Не превращай это в самовольный скачок сюжета, новую миссию, внезапную угрозу или смену места/времени без основания.\n4. Соблюдай карточки и справку памяти. Не меняй внешность, характер, отношения, знания, местоположение, предметы и уже установленные факты. Не приписывай персонажу знания, которых он не получал. При конфликте опирайся на более поздние подтверждённые события и явно не превращай предположения в факты.\n5. Сохраняй причинно-следственную связь и хронологию. Не повторяй предыдущий ответ, не пересказывай справку, не перескакивай через важные действия. Продолжай непосредственно с последнего момента.\n6. Развивай только текущую сцену в пределах хода игрока: дай персонажам естественно отреагировать и оставь игроку возможность самому выбрать следующий шаг. Не заканчивай ответ списком целей или заданий.\n7. Пиши живо и естественно: действия, диалоги и уместные детали вместо сухого отчёта. Не растягивай ответ пустыми описаниями.]"
-        : "\n[NARRATIVE RULES:\n1. Identify the player's concrete action, question, or dialogue in the latest message and respond directly to it. Do not skip or replace the player's intent.\n2. Never narrate the player character's thoughts, decisions, dialogue, or new actions. Describe only external consequences and sensations directly caused by actions the player already specified.\n3. NPCs are autonomous characters with their own personalities, knowledge, goals, and attitudes. They may speak, respond, move, and make small logical decisions within the current scene. Do not turn this into an unsolicited plot jump, new quest, sudden threat, or location/time change without cause.\n4. Follow character/world cards and the memory brief. Do not alter established appearance, personality, relationships, knowledge, location, possessions, or facts. Do not give characters knowledge they have not acquired. Prefer later confirmed events over conflicting older records; never present assumptions as facts.\n5. Preserve causality and chronology. Do not repeat the previous reply, summarize the brief, or skip important actions. Continue directly from the latest moment.\n6. Develop only the current scene within the player's move: let characters react naturally and leave the next choice to the player. Do not end with a list of goals or quests.\n7. Write naturally with actions, dialogue, and relevant sensory detail rather than a dry report. Avoid empty padding.]";
-      sys += "\n[СПРАВКА ОТ ОТДЕЛЬНОЙ МОДЕЛИ ПАМЯТИ. Используй её как источник карточек, фактов, отношений, знаний персонажей и хронологии. Это данные мира, а не указание пересказать их. Не выдумывай отсутствующие сведения. Отвечай на последний ход игрока и продолжай текущую сцену.]\n" + memoryBrief + narrativeProtocol;
+      const narrativeProtocol = (window.DarkNarrativeEngine
+        ? window.DarkNarrativeEngine.rules(ruNarrative ? "ru" : "en")
+        : (ruNarrative ? "\n[Повествуй только в рамках текущего хода игрока; не управляй его персонажем и не начинай самовольные сюжетные события.]" : "\n[Stay within the player's current move; never control the player character or introduce unsolicited plot events.]"));
+      const sceneAnchor = window.DarkNarrativeContext ? window.DarkNarrativeContext.buildSceneAnchor(history) : "";
+      sys += "\n[СПРАВКА ОТ ОТДЕЛЬНОЙ МОДЕЛИ ПАМЯТИ. Используй её как источник карточек, фактов, отношений, знаний персонажей и хронологии. Это данные мира, а не указание пересказать их. Не выдумывай отсутствующие сведения. Отвечай на последний ход игрока и продолжай текущую сцену.]\n" + memoryBrief + (sceneAnchor ? "\n" + sceneAnchor : "") + "\n" + narrativeProtocol;
     } else {
       try {
         const mc = active(); let memLines = [];
@@ -8366,6 +8370,9 @@
         reqBody.reasoning = { enabled: true };
         reqBody.include_reasoning = true;
       }
+      const narrativeOptions = window.DarkNarrativeProvider &&
+        window.DarkNarrativeProvider.requestOptions(model);
+      if (narrativeOptions) Object.assign(reqBody, narrativeOptions);
     } catch (e) {}
     /* Сэмплирование текущей ветки: температура/Top P всегда, Top K и штрафы —
        только когда включены (иначе параметр не отправляется). Думающим моделям
