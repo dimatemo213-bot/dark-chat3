@@ -8400,7 +8400,20 @@
       signal: signal || undefined
     });
     try { moveCost++; } catch (e) {}
-    if (!r.ok) throw new Error("http-" + r.status);
+    if (!r.ok) {
+      let detail = "";
+      try {
+        const raw = await r.text();
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            detail = String((parsed && (parsed.error && (parsed.error.message || parsed.error) || parsed.message || parsed.detail)) || raw);
+          } catch (e) { detail = raw; }
+        }
+      } catch (e) {}
+      detail = String(detail || "").replace(/\\s+/g, " ").trim().slice(0, 360);
+      throw new Error("http-" + r.status + (detail ? ": " + detail : ""));
+    }
     callApiReasoning = "";
     callApiCards = null;
     if (!onChunk) {
