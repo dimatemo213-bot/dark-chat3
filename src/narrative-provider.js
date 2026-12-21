@@ -17,7 +17,8 @@
     return { reasoning: { enabled: false }, include_reasoning: false };
   }
   root.DarkNarrativeProvider = Object.freeze({
-    modelId: MODEL_ID,
+    modelId: MODEL_IDS[0],
+    modelIds: MODEL_IDS,
     isNarrativeModel,
     requestOptions
   });
