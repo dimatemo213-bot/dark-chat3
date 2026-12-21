@@ -1,0 +1,7 @@
+generateText = {import:ai-text-plugin}
+
+$meta
+  title = Тёмный чат — мир2
+  description = Тёмный интерфейс чата в стиле со скриншота: история слева, диалог по центру, поле ввода снизу. Без кнопок.
+  header
+    mode = minimal
