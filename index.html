@@ -10143,6 +10143,11 @@
       if (!or.models.some((m) => m && m.id === "deepseek/deepseek-r1-0528:free")) {
         or.models.push({ label: "DeepSeek R1 0528 (free)", id: "deepseek/deepseek-r1-0528:free", reasoning: true, vision: false });
       }
+      // Narrative AI V1: компактная открытая модель для отдельного повествовательного профиля.
+      // Добавляем как доступный вариант, не перезаписывая уже выбранную пользователем модель.
+      if (!or.models.some((m) => m && m.id === "nvidia/nemotron-3.5-lightning:free")) {
+        or.models.push({ label: "Narrative AI V1 · Nemotron 3.5 Lightning (3B active, free)", id: "nvidia/nemotron-3.5-lightning:free", reasoning: false, vision: false });
+      }
       if (set.activeEndpointId === "openrouter" && set.activeModelId === "nvidia/nemotron-3.5-super-vl:free") {
         set.activeModelId = "deepseek/deepseek-r1-0528:free";
       }
