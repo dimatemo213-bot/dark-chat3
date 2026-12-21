@@ -10100,6 +10100,43 @@
     }
   } catch (e) {}
   try { saveSet(); } catch (e) {}
+  /* Add Kilo Gateway as a separate route for the same free Venice model.
+     Keep OpenRouter settings, model selection and API keys untouched. */
+  try {
+    let touched = false;
+    let kilo = set.endpoints.find((e) => e && e.id === "kilo");
+    if (!kilo) {
+      kilo = {
+        id: "kilo",
+        name: "Kilo AI Gateway",
+        builtin: false,
+        key: "",
+        baseURL: "https://ai-gateway.kilo.ai/api/v1",
+        auth: AUTH_OPTS[0],
+        logo: "По умолчанию (пользовательская конечная точка)",
+        models: [{
+          label: "Venice Uncensored (Kilo, free, 32K)",
+          id: "cognitivecomputations/dolphin-mistral-24b-venice-edition:free",
+          reasoning: false,
+          vision: false
+        }]
+      };
+      set.endpoints.push(kilo);
+      touched = true;
+    } else {
+      if (!kilo.baseURL || /api\.kilo\.ai\/api\/gateway/i.test(kilo.baseURL)) {
+        kilo.baseURL = "https://ai-gateway.kilo.ai/api/v1";
+        touched = true;
+      }
+      if (!Array.isArray(kilo.models)) { kilo.models = []; touched = true; }
+      const veniceId = "cognitivecomputations/dolphin-mistral-24b-venice-edition:free";
+      if (!kilo.models.some((m) => m && m.id === veniceId)) {
+        kilo.models.push({ label: "Venice Uncensored (Kilo, free, 32K)", id: veniceId, reasoning: false, vision: false });
+        touched = true;
+      }
+    }
+    if (touched) saveSet();
+  } catch (e) {}
   /* Переезд встроенного эндпоинта Pollinations на единый API gen.pollinations.ai:
      ключ выдаётся через GitHub (enter.pollinations.ai → Sign in with GitHub → Keys).
      Трогаем только нетронутый дефолт, свои URL пользователей не меняем. */
