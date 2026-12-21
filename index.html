@@ -10062,6 +10062,7 @@
         { id: "tomdacat", name: "TomdacatAI API", builtin: true, key: "", baseURL: "https://api.tomdacat.ai/v1", auth: AUTH_OPTS[0], logo: "По умолчанию (пользовательская конечная точка)", models: [] },
         { id: "deepseek", name: "DeepSeek AI API", builtin: true, key: "", baseURL: "https://api.deepseek.com/v1", auth: AUTH_OPTS[0], logo: "DeepSeek AI", models: [{ label: "deepseek-chat", id: "deepseek-chat", reasoning: false, vision: false }] },
         { id: "tokenharbor", name: "TokenHarbor", builtin: true, key: "", baseURL: "https://tokenharbor.ai/v1", auth: AUTH_OPTS[0], logo: "TokenHarbor", models: [{ label: "DeepSeek V4.1 Flash (free)", id: "deepseek-v4.1-flash:free", reasoning: false, vision: true }] },
+        { id: "aionlabs", name: "Aion Labs", builtin: true, key: "", baseURL: "https://api.aionlabs.ai/v1", auth: AUTH_OPTS[0], logo: "Aion Labs", models: [{ label: "Aion RP Llama 3.1 8B (32K)", id: "aion-labs/aion-rp-llama-3.1-8b", reasoning: false, vision: false }] },
         { id: "gemini", name: "Gemini", builtin: false, key: "", baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", auth: AUTH_OPTS[0], logo: "Gemini", models: [] },
         { id: "huggingface", name: "Hugging Face", builtin: false, key: "", baseURL: "https://router.huggingface.co/v1", auth: AUTH_OPTS[0], logo: "По умолчанию (пользовательская конечная точка)", models: [
           { label: "Qwythos 9B 1M uncensored (HF)", id: "llmfan46/Qwythos-9B-Claude-Mythos-5-1M-uncensored-heretic", reasoning: true, vision: true },
@@ -10184,6 +10185,37 @@
       }
       if (!th.auth) { th.auth = AUTH_OPTS[0]; touched = true; }
       if (!th.logo) { th.logo = "TokenHarbor"; touched = true; }
+    }
+    if (touched) saveSet();
+  } catch (e) {}
+  /* Добавляем прямой OpenAI-совместимый API Aion Labs в существующие настройки.
+     Не меняем выбранную модель, ключи и настройки модели памяти. */
+  try {
+    let touched = false;
+    let aion = set.endpoints.find((e) => e && e.id === "aionlabs");
+    if (!aion) {
+      aion = {
+        id: "aionlabs",
+        name: "Aion Labs",
+        builtin: true,
+        key: "",
+        baseURL: "https://api.aionlabs.ai/v1",
+        auth: AUTH_OPTS[0],
+        logo: "Aion Labs",
+        models: [{ label: "Aion RP Llama 3.1 8B (32K)", id: "aion-labs/aion-rp-llama-3.1-8b", reasoning: false, vision: false }]
+      };
+      set.endpoints.push(aion);
+      touched = true;
+    } else {
+      if (!aion.baseURL || !String(aion.baseURL).trim()) { aion.baseURL = "https://api.aionlabs.ai/v1"; touched = true; }
+      if (!Array.isArray(aion.models)) { aion.models = []; touched = true; }
+      const aionModelId = "aion-labs/aion-rp-llama-3.1-8b";
+      if (!aion.models.some((m) => m && m.id === aionModelId)) {
+        aion.models.push({ label: "Aion RP Llama 3.1 8B (32K)", id: aionModelId, reasoning: false, vision: false });
+        touched = true;
+      }
+      if (!aion.auth) { aion.auth = AUTH_OPTS[0]; touched = true; }
+      if (!aion.logo) { aion.logo = "Aion Labs"; touched = true; }
     }
     if (touched) saveSet();
   } catch (e) {}
@@ -10675,7 +10707,7 @@
   document.getElementById("pollOpenBtn").onclick = () => {
     try {
       const ep = activeEndpoint();
-      const url = /tokenharbor/i.test((ep && ep.baseURL) || "") ? "https://tokenharbor.ai/dashboard/api-keys" : "https://enter.pollinations.ai/keys";
+      const url = /aionlabs\.ai/i.test((ep && ep.baseURL) || "") ? "https://api.aionlabs.ai/accounts/signup/?next=/app/api-keys/" : (/tokenharbor/i.test((ep && ep.baseURL) || "") ? "https://tokenharbor.ai/dashboard/api-keys" : "https://enter.pollinations.ai/keys");
       window.open(url, "_blank", "noopener");
     } catch (e) { location.href = "https://enter.pollinations.ai/keys"; }
   };
