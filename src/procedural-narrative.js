@@ -1,142 +1,124 @@
-/* Narrative Engine V1 — deterministic procedural storyteller.
-   No LLM, no network requests. It describes only facts grounded in the
-   player's latest move and the supplied scene/history/cards/memory. */
+/* Narrative Engine V1.1 — deterministic prose composer.
+   No LLM, no network requests. It may elaborate wording, never events.
+   Only the player's submitted action is treated as a new event. */
 (function (root) {
   "use strict";
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.1.0";
   const RX = {
-    speech: /(?:^|\n)\s*["«“]([^"»”\n]{1,500})["»”]/,
-    verbs: [
-      { re: /\b(подход|приближа|подош[её]л|подошла)\b/i, kind: "approach" },
-      { re: /\b(отход|отступ|отош[её]л|отошла|удаля)\b/i, kind: "retreat" },
-      { re: /\b(смотр|гляд|осматрива|замеча|увидел|увидела)\b/i, kind: "look" },
-      { re: /\b(спрос|говор|произн[её]с|сказал|сказала|ответил|ответила)\b/i, kind: "talk" },
-      { re: /\b(улыб|усмех|кив|поклон)\b/i, kind: "gesture" },
-      { re: /\b(бер[её]|поднял|подняла|взял|взяла|положил|положила|отдал|отдала)\b/i, kind: "item" },
-      { re: /\b(удар|атак|толк|схват|замах|выстрел|защитил|защитила)\b/i, kind: "combat" },
-      { re: /\b(открыл|открыла|закрыл|закрыла|вош[её]л|вошла|выш[её]л|вышла)\b/i, kind: "movement" },
-      { re: /\b(сел|села|встал|встала|присел|присела|остановил|остановила)\b/i, kind: "posture" }
+    quote: /["«“]([^"»”\n]{1,700})["»”]/,
+    kinds: [
+      ["approach", /\b(подош[её]л|подошла|приблизил(?:ся|ась)|подходит|подош[её]ли|направил(?:ся|ась)|направляется)\b/i],
+      ["retreat", /\b(отош[её]л|отошла|отступил(?:а)?|удалил(?:ся|ась)|отходит|отступает)\b/i],
+      ["look", /\b(посмотрел(?:а)?|оглядел(?:ся|ась)|осмотрел(?:а)?|всмотрел(?:ся|ась)|заметил(?:а)?|увидел(?:а)?|разглядывает|смотрит)\b/i],
+      ["talk", /\b(сказал(?:а)?|произн[её]с(?:ла)?|спросил(?:а)?|ответил(?:а)?|произносит|говорит|обратил(?:ся|ась))\b/i],
+      ["gesture", /\b(улыбнул(?:ся|ась)|усмехнул(?:ся|ась)|кивнул(?:а)?|поклонил(?:ся|ась)|махнул(?:а)?|пожал плечами)\b/i],
+      ["item", /\b(взял(?:а)?|поднял(?:а)?|положил(?:а)?|передал(?:а)?|отдал(?:а)?|достал(?:а)?|убрал(?:а)?|открыл(?:а)?|закрыл(?:а)?)\b/i],
+      ["combat", /\b(ударил(?:а)?|атаковал(?:а)?|толкнул(?:а)?|схватил(?:а)?|замахнул(?:ся|ась)|выстрелил(?:а)?|парировал(?:а)?|защитил(?:а)?)\b/i],
+      ["movement", /\b(вош[её]л|вошла|выш[её]л|вышла|переш[её]л|перешла|пересёк|пересекла|прош[её]л|прошла)\b/i],
+      ["posture", /\b(сел(?:а)?|встал(?:а)?|присел(?:а)?|опустил(?:ся|ась)|остановил(?:ся|ась)|наклонил(?:ся|ась))\b/i]
     ]
   };
 
-  function clean(value) { return String(value == null ? "" : value).replace(/\u0000/g, "").trim(); }
-  function messageText(m) {
+  const clean = v => String(v == null ? "" : v).replace(/\u0000/g, "").replace(/\s+/g, " ").trim();
+  function textOf(m) {
     if (!m) return "";
     const v = m.text != null ? m.text : m.content;
     if (typeof v === "string") return v;
-    if (Array.isArray(v)) return v.map(x => x && x.text || "").join(" ");
-    return "";
+    return Array.isArray(v) ? v.map(x => x && x.text || "").join(" ") : "";
   }
+  function roleOf(m) { return clean(m && (m.role || m.sender)).toLowerCase(); }
   function latestPlayer(history) {
     const a = Array.isArray(history) ? history : [];
-    for (let i = a.length - 1; i >= 0; i--) {
-      const role = clean(a[i] && a[i].role).toLowerCase();
-      if (role === "user" || role === "player") return clean(messageText(a[i]));
-    }
+    for (let i = a.length - 1; i >= 0; i--) if (["user", "player"].includes(roleOf(a[i]))) return clean(textOf(a[i]));
     return "";
   }
   function latestNarration(history) {
     const a = Array.isArray(history) ? history : [];
-    for (let i = a.length - 1; i >= 0; i--) {
-      const role = clean(a[i] && a[i].role).toLowerCase();
-      if (role === "ai" || role === "assistant") return clean(messageText(a[i]));
-    }
+    for (let i = a.length - 1; i >= 0; i--) if (["ai", "assistant"].includes(roleOf(a[i]))) return clean(textOf(a[i]));
     return "";
   }
   function classify(text) {
     const s = clean(text);
-    for (const item of RX.verbs) if (item.re.test(s)) return item.kind;
+    for (const [kind, re] of RX.kinds) if (re.test(s)) return kind;
     if (/[?？]/.test(s)) return "question";
-    if (RX.speech.test(s)) return "talk";
+    if (RX.quote.test(s)) return "talk";
     return "neutral";
   }
-  function extractQuoted(text) {
-    const m = clean(text).match(RX.speech);
-    return m ? clean(m[1]) : "";
+  function quoteOf(text) { const m = clean(text).match(RX.quote); return m ? clean(m[1]) : ""; }
+  function cardsMentioned(text, cards) {
+    const s = clean(text).toLocaleLowerCase();
+    return (Array.isArray(cards) ? cards : []).filter(c => {
+      const n = clean(c && c.name);
+      return n.length > 1 && s.includes(n.toLocaleLowerCase());
+    }).slice(0, 5);
   }
-  function extractNames(text, cards) {
-    const src = clean(text);
-    const found = [];
-    (Array.isArray(cards) ? cards : []).forEach(card => {
-      const name = clean(card && (card.name || card.title));
-      if (name && name.length > 1 && src.toLocaleLowerCase().includes(name.toLocaleLowerCase()) && !found.includes(name)) found.push(name);
-    });
-    return found.slice(0, 4);
+  function hash(s) { let h = 2166136261; for (let i=0;i<s.length;i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; }
+  function choose(list, seed) { return list[hash(seed) % list.length]; }
+  function trimMove(move) {
+    let s = clean(move).replace(/^(?:игрок|персонаж)\s*:\s*/i, "");
+    s = s.replace(/[\s.!?]+$/, "");
+    return s.length > 320 ? s.slice(0, 317) + "…" : s;
   }
-  function sceneFacts(history, cards, memory) {
-    const facts = [];
-    const seen = new Set();
-    const add = v => {
-      const t = clean(v);
-      if (t && !seen.has(t)) { seen.add(t); facts.push(t); }
-    };
-    (Array.isArray(cards) ? cards : []).forEach(c => {
-      if (!c) return;
-      const name = clean(c.name || c.title);
-      const body = clean(c.text || c.description);
-      if (name && body) add(name + ": " + body.slice(0, 500));
-    });
-    if (memory && typeof memory === "object") {
-      const w = memory.working || {};
-      add(w.summary);
-      (Array.isArray(memory.events) ? memory.events : []).slice(-5).forEach(e => add(e && (e.text || e.summary)));
+  function firstSentence(s) { const m = clean(s).match(/^.*?[.!?](?:\s|$)/); return m ? m[0].trim() : clean(s); }
+  function prose(kind, move, previous) {
+    const seed = move + "|" + previous.slice(-120);
+    const q = quoteOf(move);
+    const cleanMove = trimMove(move);
+    const opening = {
+      approach: ["Дистанция сокращается: ", "Теперь персонаж оказывается ближе к цели своего движения: ", "Шаг вперёд меняет расстояние до выбранного места: "],
+      retreat: ["Персонаж отдаляется: ", "Дистанция между персонажем и тем, от чего он отступает, увеличивается: ", "Движение уводит персонажа дальше: "],
+      look: ["Внимание обращается к деталям: ", "Взгляд задерживается на том, что попало в поле зрения: ", "Персонаж сосредотачивается на увиденном: "],
+      talk: ["Слова становятся частью разговора: ", "Реплика звучит в тишине текущей сцены: ", "Персонаж вступает в разговор: "],
+      gesture: ["Жест становится частью происходящего: ", "Движение передаёт отношение без дополнительных слов: ", "Небольшой жест дополняет взаимодействие: "],
+      item: ["Действие с предметом продолжается: ", "Внимание переключается на предмет и обращение с ним: ", "Предмет оказывается в центре совершаемого действия: "],
+      combat: ["Движение переводит сцену в физическое противостояние: ", "Действие становится частью столкновения: ", "Напряжение выражается в самом движении: "],
+      movement: ["Положение персонажа меняется: ", "Персонаж перемещается в пределах описанного действия: ", "Движение продолжает уже начатую сцену: "],
+      posture: ["Положение тела меняется: ", "Персонаж меняет позу: ", "Движение отражается на позе персонажа: "],
+      question: ["Вопрос обращён к участникам текущей сцены: ", "Разговор получает продолжение в форме вопроса: ", "Вопрос становится следующим ходом беседы: "],
+      neutral: ["Действие продолжает текущую сцену: ", "Следующий момент сцены складывается из действия персонажа: ", "Происходящее получает продолжение через этот поступок: "]
+    }[kind] || ["Действие продолжает текущую сцену: "];
+    const lead = choose(opening[kind] || opening.neutral, seed);
+    let result = lead + cleanMove + ".";
+    if (q) result += " Произнесённые слова сохраняются как точная реплика: «" + q + "».";
+    if (previous) {
+      const p = firstSentence(previous);
+      if (p && !result.toLowerCase().includes(p.toLowerCase().slice(0, 45))) {
+        result += " Это происходит на фоне уже описанной ситуации; её установленные обстоятельства остаются неизменными.";
+      }
     }
-    (Array.isArray(history) ? history : []).slice(-8).forEach(m => {
-      if (m && (m.role === "ai" || m.role === "assistant")) add(messageText(m).slice(-900));
-    });
-    return facts.slice(-12);
-  }
-  function sentenceFor(kind, move, previous) {
-    const quoted = extractQuoted(move);
-    const first = move.split(/[.!?\n]/).map(clean).filter(Boolean)[0] || move;
-    const compact = first.length > 260 ? first.slice(0, 257) + "…" : first;
-    const lead = {
-      approach: "Действие меняет дистанцию между участниками сцены.",
-      retreat: "Дистанция увеличивается; происходящее остаётся в рамках уже сложившейся ситуации.",
-      look: "Внимание сосредоточено на том, что уже находится перед персонажем.",
-      talk: quoted ? "Слова прозвучали в пределах текущего разговора." : "Реплика становится частью текущего разговора.",
-      gesture: "Жест добавляет новый оттенок к уже происходящему взаимодействию.",
-      item: "Действие с предметом учитывается как часть текущей сцены.",
-      combat: "Действие переводит взаимодействие в физическое противостояние; результат не предполагается без установленных условий.",
-      movement: "Меняется положение персонажа в пределах описанного действия.",
-      posture: "Поза и положение персонажа меняются.",
-      question: "Вопрос остаётся обращённым к участникам текущего разговора.",
-      neutral: "Действие становится следующим звеном текущей сцены."
-    }[kind] || "Действие становится следующим звеном текущей сцены.";
-    // Keep the output factual: no invented NPC reactions, locations or outcomes.
-    const out = [lead, "Игрок: «" + compact.replace(/[«»"]/g, "'") + "»."];
-    if (previous) out.push("Сцена продолжается с учётом уже описанного положения дел; новые обстоятельства не добавляются.");
-    return out.join(" ");
+    return result;
   }
   function generate(input) {
     const o = input || {};
     const history = Array.isArray(o.history) ? o.history : [];
     const move = clean(o.playerMove) || latestPlayer(history);
-    if (!move) return { ok: false, text: "", reason: "no-player-move", kind: "neutral" };
+    if (!move) return { ok:false, text:"", reason:"no-player-move", kind:"neutral" };
     const previous = latestNarration(history);
     const cards = Array.isArray(o.cards) ? o.cards : [];
-    const names = extractNames(move, cards);
-    const facts = sceneFacts(history, cards, o.memory);
+    const mentioned = cardsMentioned(move, cards);
     const kind = classify(move);
-    let text = sentenceFor(kind, move, previous);
-    if (names.length) text += " Упомянутые участники или объекты: " + names.join(", ") + ".";
-    if (facts.length) text += " Контекст сохранён без добавления новых фактов.";
-    return { ok: true, text, kind, grounded: true, usedFacts: facts.length, names, version: VERSION };
+    let text = prose(kind, move, previous);
+    // Mention only cards explicitly named by the player. Never infer that an NPC
+    // is present or make them speak/react merely because a card exists.
+    if (mentioned.length) text += " В действии прямо упомянуты: " + mentioned.map(c => clean(c.name)).join(", ") + ".";
+    return {
+      ok:true, text, kind, grounded:true, usedFacts: mentioned.length,
+      mentionedCards: mentioned.map(c => clean(c.id || c.name)), version:VERSION,
+      limits:["no-invented-events","no-autonomous-npc-reactions","player-agency-preserved"]
+    };
   }
   function analyze(input) {
     const o = input || {};
     const history = Array.isArray(o.history) ? o.history : [];
     const move = clean(o.playerMove) || latestPlayer(history);
     return Object.freeze({
-      hasPlayerMove: !!move,
-      kind: classify(move),
-      quotedSpeech: extractQuoted(move),
-      mentionedKnownNames: extractNames(move, o.cards),
-      previousNarration: !!latestNarration(history)
+      hasPlayerMove:!!move, kind:classify(move), quotedSpeech:quoteOf(move),
+      mentionedCards:cardsMentioned(move,o.cards).map(c=>clean(c.name)),
+      previousNarration:!!latestNarration(history)
     });
   }
   root.DarkProceduralNarrative = Object.freeze({
-    version: VERSION, generate, analyze, classify, latestPlayer, latestNarration
+    version:VERSION, generate, analyze, classify, latestPlayer, latestNarration
   });
 })(window);
