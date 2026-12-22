@@ -9641,7 +9641,7 @@
           reply = proc && proc.ok ? proc.text : "";
         }
       } catch (e) { reply = ""; }
-      if (!reply) reply = pickDemoReply();
+      if (!reply && set.narrativeMode !== "procedural") reply = pickDemoReply();
     }
     if (!reply) {
       /* Остановлено до первого текста: сообщение игрока остаётся, пустой ответ не создаём */
