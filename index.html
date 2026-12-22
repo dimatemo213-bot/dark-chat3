@@ -2383,6 +2383,7 @@
 <script src="src/narrative-provider.js"></script>
 <script src="src/narrative-context.js"></script>
 <script src="src/narrative-engine.js"></script>
+<script src="src/procedural-narrative.js"></script>
 <script>
 (function () {
   const CHAT_KEY = "dark-chat-no-buttons-v1";
@@ -9620,7 +9621,22 @@
     }
     const wasStopped = genStopped(genId);
     if (!reply && wasStopped && streamedText.trim()) reply = streamedText.trim();
-    if (!reply && !wasStopped) reply = pickDemoReply();
+    if (!reply && !wasStopped) {
+      // Procedural no-LLM mode is the local fallback when no API endpoint is configured.
+      // It deliberately avoids inventing NPC actions or scene outcomes.
+      try {
+        if (!apiOk && window.DarkProceduralNarrative) {
+          const proc = window.DarkProceduralNarrative.generate({
+            history: histSnap,
+            playerMove: playerMoveText,
+            cards: (reqCtx.c && reqCtx.c.lore && Array.isArray(reqCtx.c.lore.world)) ? reqCtx.c.lore.world : [],
+            memory: (reqCtx.c && reqCtx.c._memory && typeof reqCtx.c._memory === "object") ? reqCtx.c._memory : null
+          });
+          reply = proc && proc.ok ? proc.text : "";
+        }
+      } catch (e) { reply = ""; }
+      if (!reply) reply = pickDemoReply();
+    }
     if (!reply) {
       /* Остановлено до первого текста: сообщение игрока остаётся, пустой ответ не создаём */
       try { wrap.remove(); } catch (e) {}
