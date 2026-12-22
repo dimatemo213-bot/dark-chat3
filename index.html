@@ -10643,6 +10643,13 @@
       const pillIco = document.getElementById("modelPillIco");
       if (pillIco) pillIco.innerHTML = (am && am.model) ? modelLogoHtml(am.model, true) : (am && am.ep ? modelLogoHtml({ label: am.ep.name, id: "", epLogo: am.ep.logo, epName: am.ep.name }, true) : ic("bot"));
     } catch (e) {}
+    // Keep the model picker visible in both modes. In procedural mode the
+    // selected AI model is retained for a quick switch back, but not called.
+    if (set && set.narrativeMode === "procedural") {
+      label = "Narrative Engine · без ИИ";
+      const pillIco = document.getElementById("modelPillIco");
+      if (pillIco) pillIco.innerHTML = ic("sparkles");
+    }
     fakeModel.textContent = label;
     const sn = document.getElementById("styleName");
     if (sn) sn.textContent = styleLabel((set && set.ui && set.ui.styleMode) || "Стандартный");
