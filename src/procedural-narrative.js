@@ -4,7 +4,7 @@
 (function (root) {
   "use strict";
 
-  const VERSION = "1.1.0";
+  const VERSION = "1.2.0";
   const RX = {
     quote: /["«“]([^"»”\n]{1,700})["»”]/,
     kinds: [
@@ -62,30 +62,17 @@
   }
   function firstSentence(s) { const m = clean(s).match(/^.*?[.!?](?:\s|$)/); return m ? m[0].trim() : clean(s); }
   function prose(kind, move, previous) {
-    const seed = move + "|" + previous.slice(-120);
-    const q = quoteOf(move);
+    // A procedural engine must not pretend to know outcomes it cannot infer.
+    // Keep the player's action intact and add only restrained, non-event framing.
     const cleanMove = trimMove(move);
-    const opening = {
-      approach: ["Дистанция сокращается: ", "Теперь персонаж оказывается ближе к цели своего движения: ", "Шаг вперёд меняет расстояние до выбранного места: "],
-      retreat: ["Персонаж отдаляется: ", "Дистанция между персонажем и тем, от чего он отступает, увеличивается: ", "Движение уводит персонажа дальше: "],
-      look: ["Внимание обращается к деталям: ", "Взгляд задерживается на том, что попало в поле зрения: ", "Персонаж сосредотачивается на увиденном: "],
-      talk: ["Слова становятся частью разговора: ", "Реплика звучит в тишине текущей сцены: ", "Персонаж вступает в разговор: "],
-      gesture: ["Жест становится частью происходящего: ", "Движение передаёт отношение без дополнительных слов: ", "Небольшой жест дополняет взаимодействие: "],
-      item: ["Действие с предметом продолжается: ", "Внимание переключается на предмет и обращение с ним: ", "Предмет оказывается в центре совершаемого действия: "],
-      combat: ["Движение переводит сцену в физическое противостояние: ", "Действие становится частью столкновения: ", "Напряжение выражается в самом движении: "],
-      movement: ["Положение персонажа меняется: ", "Персонаж перемещается в пределах описанного действия: ", "Движение продолжает уже начатую сцену: "],
-      posture: ["Положение тела меняется: ", "Персонаж меняет позу: ", "Движение отражается на позе персонажа: "],
-      question: ["Вопрос обращён к участникам текущей сцены: ", "Разговор получает продолжение в форме вопроса: ", "Вопрос становится следующим ходом беседы: "],
-      neutral: ["Действие продолжает текущую сцену: ", "Следующий момент сцены складывается из действия персонажа: ", "Происходящее получает продолжение через этот поступок: "]
-    }[kind] || ["Действие продолжает текущую сцену: "];
-    const lead = choose(opening, seed);
-    let result = lead + cleanMove + ".";
-    if (q) result += " Произнесённые слова сохраняются как точная реплика: «" + q + "».";
-    if (previous) {
-      const p = firstSentence(previous);
-      if (p && !result.toLowerCase().includes(p.toLowerCase().slice(0, 45))) {
-        result += " Это происходит на фоне уже описанной ситуации; её установленные обстоятельства остаются неизменными.";
-      }
+    if (!cleanMove) return "";
+    const hasEnding = /[.!?…»”]$/.test(cleanMove);
+    let result = cleanMove + (hasEnding ? "" : ".");
+    const prior = clean(previous);
+    if (prior) {
+      // Avoid boilerplate continuity lines: the action itself is the continuation.
+      // A tiny category label is exposed as metadata instead of artificial prose.
+      result = result.replace(/\\s+/g, " ").trim();
     }
     return result;
   }
@@ -101,11 +88,11 @@
     let text = prose(kind, move, previous);
     // Mention only cards explicitly named by the player. Never infer that an NPC
     // is present or make them speak/react merely because a card exists.
-    if (mentioned.length) text += " В действии прямо упомянуты: " + mentioned.map(c => clean(c.name)).join(", ") + ".";
+
     return {
       ok:true, text, kind, grounded:true, usedFacts: mentioned.length,
       mentionedCards: mentioned.map(c => clean(c.id || c.name)), version:VERSION,
-      limits:["no-invented-events","no-autonomous-npc-reactions","player-agency-preserved"]
+      limits:["no-invented-events","no-autonomous-npc-reactions","player-agency-preserved","no-inferred-outcomes"]
     };
   }
   function analyze(input) {
