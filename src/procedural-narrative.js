@@ -41,8 +41,8 @@
   function classify(text) {
     const s = clean(text);
     for (const [kind, re] of RX.kinds) if (re.test(s)) return kind;
-    if (/[?？]/.test(s)) return "question";
     if (RX.quote.test(s)) return "talk";
+    if (/[?？]/.test(s)) return "question";
     return "neutral";
   }
   function quoteOf(text) { const m = clean(text).match(RX.quote); return m ? clean(m[1]) : ""; }
