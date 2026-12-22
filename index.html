@@ -2259,6 +2259,12 @@
       <input class="fInput" id="apiKeyInput" type="password" placeholder="вставь ключ…" autocomplete="off" spellcheck="false">
       <button class="eyeBtn" id="eyeBtn" type="button" title="показать/скрыть"><span data-ic="eye"></span></button>
     </div>
+    <div class="fLabel" style="margin-top:18px;color:#d9bdff;">Режим повествования</div>
+    <select class="fInput" id="narrativeModeSel">
+      <option value="ai">ИИ-модель (использовать выбранную модель и API)</option>
+      <option value="procedural">Narrative Engine (без нейросети)</option>
+    </select>
+    <div class="fHint" id="narrativeModeHint">ИИ-модель пишет свободный текст. Narrative Engine формирует повествование программными правилами, без API; качество и разнообразие пока ограничены.</div>
     <div class="fLabel" style="margin-top:18px;color:#d9bdff;">Модель памяти (отдельно от повествования)</div>
     <div class="fHint">Эта модель используется для анализа истории, создания сводок и обновления архива. Повествование продолжает использовать основной API выше.</div>
     <div class="fLabel">API для памяти</div>
@@ -9560,7 +9566,7 @@
        (время-зависимые 0→99%, 100% по готовности), стрим текста — в пузырь. */
     let reply = null, reasoning = "";
     callApiReasoning = "";
-    const apiOk = !!(ep && epFree(ep));
+    const apiOk = set.narrativeMode !== "procedural" && !!(ep && epFree(ep));
     const t0 = Date.now();
     const setPct = (n) => {
       const a = wrap.querySelector(".thinkPct");
@@ -9625,7 +9631,7 @@
       // Procedural no-LLM mode is the local fallback when no API endpoint is configured.
       // It deliberately avoids inventing NPC actions or scene outcomes.
       try {
-        if (!apiOk && window.DarkProceduralNarrative) {
+        if (set.narrativeMode === "procedural" && window.DarkProceduralNarrative) {
           const proc = window.DarkProceduralNarrative.generate({
             history: histSnap,
             playerMove: playerMoveText,
@@ -10112,6 +10118,7 @@
     set.memoryModelId = mep && mep.models && mep.models[0] ? mep.models[0].id : (set.activeModelId || "");
   }
   if (set.memoryKey == null) set.memoryKey = "";
+  if (set.narrativeMode == null) set.narrativeMode = "ai";
   if (set.storyContextTokens == null) set.storyContextTokens = "auto";
   if (set.memoryContextTokens == null) set.memoryContextTokens = "auto";
   /* Add the built-in Venice free narrative model to existing browser settings.
@@ -10496,6 +10503,8 @@
     const ep = activeEndpoint();
     apiSelName.textContent = ep.name;
     keyInput.value = ep.key || "";
+    const narrativeModeSel = document.getElementById("narrativeModeSel");
+    if (narrativeModeSel) narrativeModeSel.value = set.narrativeMode || "ai";
     const memEpSel = document.getElementById("memoryEndpointSel");
     const memModelSel = document.getElementById("memoryModelSel");
     const memKeyInput = document.getElementById("memoryKeyInput");
@@ -10640,6 +10649,12 @@
   }
 
   keyInput.addEventListener("input", () => { activeEndpoint().key = keyInput.value; saveSet(); });
+  const narrativeModeSel = document.getElementById("narrativeModeSel");
+  if (narrativeModeSel) narrativeModeSel.addEventListener("change", () => {
+    set.narrativeMode = narrativeModeSel.value === "procedural" ? "procedural" : "ai";
+    saveSet();
+    updateFakeModel();
+  });
   const memoryEndpointSel = document.getElementById("memoryEndpointSel");
   const memoryModelSel = document.getElementById("memoryModelSel");
   const memoryKeyInput = document.getElementById("memoryKeyInput");
