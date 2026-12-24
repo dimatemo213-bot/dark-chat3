@@ -8304,7 +8304,10 @@
         maxLength: 600,
         temperature: sm.temperature,
         topP: sm.top_p,
-        signal
+        signal,
+        onStatus: (statusText) => {
+          if (onChunk) onChunk({ status: statusText });
+        }
       });
       if (onChunk) onChunk({ content: generated, reasoning: "", done: true });
       return onChunk ? { text: generated, reasoning: "" } : generated;
@@ -9642,6 +9645,18 @@
         const memoryBrief = await Promise.race([prepareNarrativeMemory(reqCtx.c, histSnap, reqCtx.branch), myStop.then(() => { throw new Error("gen-stopped-prep"); })]);
         if (genStopped(genId)) throw new Error("gen-stopped-prep");
         const res = await Promise.race([callApi(ep, model, histSnap, (ev) => {
+          if (Object.prototype.hasOwnProperty.call(ev, "status")) {
+            const statusEl = wrap.querySelector(".aiText");
+            if (statusEl) {
+              if (ev.status) {
+                statusEl.classList.remove("typing");
+                if (statusEl.textContent !== ev.status) statusEl.textContent = ev.status;
+              } else if (statusEl.textContent.indexOf("AI Horde:") === 0) {
+                statusEl.classList.add("typing");
+                statusEl.innerHTML = ic("sparkles") + '<span class="dots"> …</span>';
+              }
+            }
+          }
           if (ev.reasoning) {
             const lb = wrap.querySelector(".thinkLiveBody");
             const lv = wrap.querySelector(".thinkLive");
