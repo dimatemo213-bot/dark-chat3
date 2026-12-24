@@ -30,6 +30,16 @@
   function emitStatus(callback, text) {
     if (typeof callback === "function") callback(String(text || ""));
   }
+  function showLiveStatus(status, callback) {
+    const position = status && status.queue_position != null && status.queue_position !== "" &&
+      Number.isFinite(+status.queue_position) && +status.queue_position >= 0
+      ? +status.queue_position : null;
+    const waitTime = status && status.wait_time != null && status.wait_time !== "" &&
+      Number.isFinite(+status.wait_time) ? Math.ceil(+status.wait_time) : null;
+    const queueText = position == null ? "очередь —…" : "очередь " + position + "…";
+    const etaText = waitTime == null ? "" : " ожидание ~" + waitTime + " с";
+    emitStatus(callback, "AI Horde: " + queueText + etaText + " (может занять несколько минут)");
+  }
   async function jsonFetch(url, options) {
     const response = await fetch(url, options);
     const raw = await response.text();
