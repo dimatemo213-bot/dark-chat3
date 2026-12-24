@@ -2386,6 +2386,7 @@
 </div>
 
 <script src="src/demo-data.js"></script>
+<script src="src/horde.js"></script>
 <script src="src/narrative-provider.js"></script>
 <script src="src/narrative-context.js"></script>
 <script src="src/narrative-engine.js"></script>
@@ -4996,7 +4997,7 @@
       const ep = (am && am.ep) || activeEndpoint();
       const model = (am && am.model) || (ep && ep.models[0]);
       let add = "";
-      if (ep && endpointUrl(ep) && epFree(ep)) {
+      if (ep && (ep.horde || endpointUrl(ep)) && epFree(ep)) {
         const hist = c.messages.slice(0, c.messages.indexOf(msgObj) + 1).map((m) => ({ role: m.role, text: m.text }));
         // При продолжении используем ту же подготовленную память, что и при обычной генерации.
         const memoryBrief = await Promise.race([prepareNarrativeMemory(c, hist, (c.current || "main")), contStop.then(() => { throw new Error("gen-stopped-prep"); })]);
@@ -8153,7 +8154,7 @@
   function epFree(ep, key) {
     try {
       if (!ep) return false;
-      if (ep.perchance) return true;
+      if (ep.perchance || ep.horde) return true;
       const k = (key !== undefined ? key : ep.key);
       if (String(k || "").trim()) return true;
       if (/pollinations/i.test(ep.baseURL || "")) return true;
@@ -8250,6 +8251,27 @@
     return fin.text;
   }
   async function callApi(ep, model, history, onChunk, memoryBrief, signal) {
+    if (ep && ep.horde) {
+      if (!window.DarkHorde) throw new Error("AI Horde transport не загружен.");
+      const sm = sampClean(curSamp());
+      const generated = await window.DarkHorde.generate({
+        model: model ? model.id : "",
+        messages: (history || []).map((m) => ({
+          role: String(m && m.role || "user").toLowerCase() === "ai" ? "assistant" :
+            (String(m && m.role || "user").toLowerCase() === "assistant" ? "assistant" :
+            (String(m && m.role || "user").toLowerCase() === "system" ? "system" : "user")),
+          content: String(m && (m.text != null ? m.text : m.content) || "")
+        })),
+        apiKey: ep.key || "",
+        maxContextLength: contextBudget(),
+        maxLength: 600,
+        temperature: sm.temperature,
+        topP: sm.top_p,
+        signal
+      });
+      if (onChunk) onChunk({ content: generated, reasoning: "", done: true });
+      return onChunk ? { text: generated, reasoning: "" } : generated;
+    }
     const url = endpointUrl(ep);
     if (!url) throw new Error("no-url");
     const headers = { "Content-Type": "application/json" };
@@ -10079,6 +10101,7 @@
       activeEndpointId: "openrouter",
       endpoints: [
         { id: "perchance", name: "Perchance API", builtin: true, perchance: true, key: "", baseURL: "https://text-generation.perchance.org", auth: AUTH_OPTS[0], logo: "Perchance", models: [{ label: "DeepSeek-R1-0528", id: "deepseek-r1-0528", reasoning: true, vision: true }] },
+        { id: "aihorde", name: "AI Horde", builtin: true, horde: true, key: "", baseURL: "https://aihorde.net/api/v2", auth: AUTH_OPTS[0], logo: "По умолчанию (пользовательская конечная точка)", models: [{ label: "G4-MeroMero 26B A4B (AI Horde)", id: "koboldcpp/G4-MeroMero-26B-A4B-it-uncensored-heretic", reasoning: false, vision: false }] },
          { id: "free", name: "Free Tier", builtin: true, key: "", baseURL: "https://text.pollinations.ai/openai", auth: AUTH_OPTS[0], logo: "Pollinations", models: [{ label: "Pollinations OpenAI", id: "openai", reasoning: false, vision: false }] },
         { id: "pollinations", name: "Pollinations AI API", builtin: true, key: "", baseURL: "https://gen.pollinations.ai/v1", auth: AUTH_OPTS[0], logo: "Pollinations", models: [{ label: "Pollinations OpenAI", id: "openai", reasoning: false, vision: false }] },
         { id: "tomdacat", name: "TomdacatAI API", builtin: true, key: "", baseURL: "https://api.tomdacat.ai/v1", auth: AUTH_OPTS[0], logo: "По умолчанию (пользовательская конечная точка)", models: [] },
@@ -10111,6 +10134,22 @@
   let set = null;
   try { set = JSON.parse(localStorage.getItem(SET_KEY) || "null"); } catch (e) { set = null; }
   if (!set || !set.endpoints) { set = defaultSettings(); saveSet(); }
+  // Add AI Horde to existing browser settings without overwriting user choices or keys.
+  try {
+    let horde = set.endpoints.find((e) => e && e.id === "aihorde");
+    if (!horde) {
+      horde = { id: "aihorde", name: "AI Horde", builtin: true, horde: true, key: "", baseURL: "https://aihorde.net/api/v2", auth: AUTH_OPTS[0], logo: "По умолчанию (пользовательская конечная точка)", models: [] };
+      set.endpoints.push(horde);
+    }
+    horde.horde = true;
+    horde.baseURL = "https://aihorde.net/api/v2";
+    if (!Array.isArray(horde.models)) horde.models = [];
+    const hordeModelId = "koboldcpp/G4-MeroMero-26B-A4B-it-uncensored-heretic";
+    if (!horde.models.some((m) => m && m.id === hordeModelId)) {
+      horde.models.push({ label: "G4-MeroMero 26B A4B (AI Horde)", id: hordeModelId, reasoning: false, vision: false });
+    }
+    saveSet();
+  } catch (e) {}
   // Независимая конфигурация модели памяти. Старые настройки сохраняются без изменений.
   if (!set.memoryEndpointId || !set.endpoints.some((e) => e && e.id === set.memoryEndpointId)) set.memoryEndpointId = set.activeEndpointId;
   if (!set.memoryModelId) {
