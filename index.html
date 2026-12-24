@@ -2259,6 +2259,11 @@
       <input class="fInput" id="apiKeyInput" type="password" placeholder="вставь ключ…" autocomplete="off" spellcheck="false">
       <button class="eyeBtn" id="eyeBtn" type="button" title="показать/скрыть"><span data-ic="eye"></span></button>
     </div>
+    <div id="hordeHint" class="fHint" hidden style="margin-top:7px;">
+      AI Horde работает напрямую из браузера через очередь заданий. Без ключа используется анонимный доступ с низким приоритетом. Вставь свой бесплатный ключ AI Horde в поле выше — он сохранится только в настройках этого браузера. Потоковой выдачи нет; ниже будет отображаться место в очереди и примерное ожидание.
+      <button id="hordeRefreshBtn" class="miniBtn" type="button" style="margin-top:7px;">Проверить воркеры и очередь</button>
+      <div id="hordeAvailability" style="margin-top:6px;"></div>
+    </div>
     <div class="fLabel" style="margin-top:18px;color:#d9bdff;">Режим повествования</div>
     <select class="fInput" id="narrativeModeSel">
       <option value="ai">ИИ-модель (использовать выбранную модель и API)</option>
@@ -10542,6 +10547,28 @@
     const ep = activeEndpoint();
     apiSelName.textContent = ep.name;
     keyInput.value = ep.key || "";
+    const hordeHint = document.getElementById("hordeHint");
+    const hordeAvailability = document.getElementById("hordeAvailability");
+    if (hordeHint) hordeHint.hidden = !ep.horde;
+    if (hordeAvailability) hordeAvailability.textContent = "";
+    const hordeRefreshBtn = document.getElementById("hordeRefreshBtn");
+    if (hordeRefreshBtn) hordeRefreshBtn.onclick = async () => {
+      if (!ep.horde || !window.DarkHorde) return;
+      hordeRefreshBtn.disabled = true;
+      hordeRefreshBtn.textContent = "Проверяю…";
+      try {
+        const model = (ep.models || []).find((m) => m.id === set.activeModelId) || (ep.models || [])[0];
+        const info = await window.DarkHorde.refreshLimits(model && model.id);
+        const eta = info.eta > 0 ? " · ETA ~" + Math.ceil(info.eta) + " с" : "";
+        const queue = info.queued != null ? " · очередь " + info.queued : "";
+        hordeAvailability.textContent = "Воркеров: " + info.workers + queue + eta + " · контекст до " + info.maxContextLength + " · ответ до " + info.maxLength + " токенов.";
+      } catch (e) {
+        hordeAvailability.textContent = "Не удалось получить статус воркеров: " + String(e.message || e);
+      } finally {
+        hordeRefreshBtn.disabled = false;
+        hordeRefreshBtn.textContent = "Проверить воркеры и очередь";
+      }
+    };
     const narrativeModeSel = document.getElementById("narrativeModeSel");
     if (narrativeModeSel) narrativeModeSel.value = set.narrativeMode || "ai";
     const memEpSel = document.getElementById("memoryEndpointSel");
