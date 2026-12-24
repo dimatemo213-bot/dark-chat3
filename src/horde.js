@@ -103,6 +103,7 @@
     if (!model) throw new Error("AI Horde: не выбрана модель.");
     const signal = o.signal || null;
     const onStatus = typeof o.onStatus === "function" ? o.onStatus : null;
+    emitStatus(onStatus, "AI Horde: отправка запроса…");
     const apiHeaders = headers(o.apiKey);
     const limits = o.limits || await getLimits(model);
     const requestedContext = Math.max(1024, +o.maxContextLength || limits.maxContextLength || 4096);
@@ -123,7 +124,6 @@
     };
     if (signal) signal.addEventListener("abort", cancelTask, { once: true });
     try {
-      emitStatus(onStatus, "AI Horde: отправка запроса…");
       const submitted = await jsonFetch(API + "/generate/text/async", {
         method: "POST",
         headers: apiHeaders,
