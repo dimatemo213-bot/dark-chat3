@@ -9633,7 +9633,7 @@
     renderMsgs();
     const wrap = document.createElement("div");
     wrap.className = "msgWrap";
-    wrap.innerHTML = '<div class="msgHead"><div class="msgAvaAi">' + ic("bot") + '</div><span class="msgName">' + esc(aiName()) + '</span></div><div class="aiBody"><div class="thinkLive" hidden><div class="thinkLiveHead">' + ic("sparkles") + "<span>" + esc(T("thinking")) + '</span><span class="thinkPct">0%</span></div><div class="thinkBar"><i></i></div><div class="thinkLiveBody"></div></div><div class="vkchLive" hidden><div class="vkchLiveHead">' + ic("check") + "<span>" + esc(T("vkchChecking")) + '</span><span class="vkchPct">0%</span></div><div class="vkchBar"><i></i></div></div><div class="aiText typing">' + ic("sparkles") + '<span class="dots"> …</span></div></div>';
+    wrap.innerHTML = '<div class="msgHead"><div class="msgAvaAi">' + ic("bot") + '</div><span class="msgName">' + esc(aiName()) + '</span></div><div class="aiBody"><div class="thinkLive" hidden><div class="thinkLiveHead">' + ic("sparkles") + "<span>" + esc(T("thinking")) + '</span><span class="thinkPct">0%</span></div><div class="thinkBar"><i></i></div><div class="thinkLiveBody"></div></div><div class="vkchLive" hidden><div class="vkchLiveHead">' + ic("check") + "<span>" + esc(T("vkchChecking")) + '</span><span class="vkchPct">0%</span></div><div class="vkchBar"><i></i></div></div><div class="hordeStatus" hidden style="font-size:13px;line-height:1.5;color:#aeb8d0;margin:3px 0 7px 0"></div><div class="aiText typing">' + ic("sparkles") + '<span class="dots"> …</span></div></div>';
     msgsEl.appendChild(wrap);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     let am = null;
@@ -9691,15 +9691,11 @@
           }
           msgsEl.scrollTop = msgsEl.scrollHeight;
         }, memoryBrief, genAc ? genAc.signal : undefined, (statusText) => {
-          const statusEl = wrap.querySelector(".aiText");
+          const statusEl = wrap.querySelector(".hordeStatus");
           if (!statusEl) return;
-          if (statusText) {
-            statusEl.classList.remove("typing");
-            if (statusEl.textContent !== statusText) statusEl.textContent = statusText;
-          } else if (statusEl.textContent.indexOf("AI Horde:") === 0) {
-            statusEl.classList.add("typing");
-            statusEl.innerHTML = ic("sparkles") + '<span class="dots"> …</span>';
-          }
+          const nextStatus = String(statusText || "");
+          if (statusEl.textContent !== nextStatus) statusEl.textContent = nextStatus;
+          statusEl.hidden = !nextStatus;
         }), myStop.then(() => { throw new Error("gen-stopped"); })]);
         reply = stripImageTags(res.text); reasoning = res.reasoning;
       } catch (e) {
