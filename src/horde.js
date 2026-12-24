@@ -27,34 +27,8 @@
       }, { once: true });
     });
   }
-  function showQueue(text) {
-    let el = document.getElementById("hordeQueueBadge");
-    if (!el) {
-      el = document.createElement("div");
-      el.id = "hordeQueueBadge";
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
-      el.style.cssText = "position:fixed;z-index:9999;left:50%;bottom:82px;transform:translateX(-50%);max-width:min(92vw,520px);padding:10px 14px;border:1px solid #46527a;border-radius:12px;background:rgba(14,19,34,.97);color:#e8eaf5;font:12px/1.45 system-ui,sans-serif;box-shadow:0 8px 30px #0008;text-align:center";
-      document.body.appendChild(el);
-    }
-    const nextText = String(text || "");
-    if (el.textContent !== nextText) el.textContent = nextText;
-    el.hidden = false;
-  }
-  function showLiveStatus(status) {
-    const position = Number.isFinite(+status.queue_position) && +status.queue_position >= 0
-      ? +status.queue_position
-      : null;
-    const waitTime = status.wait_time != null && status.wait_time !== "" && Number.isFinite(+status.wait_time)
-      ? Math.ceil(+status.wait_time)
-      : null;
-    const queueText = position == null ? "очередь —…" : "очередь " + position + "…";
-    const etaText = waitTime == null ? "" : " ожидание ~" + waitTime + " с";
-    showQueue("AI Horde: " + queueText + etaText + " (может занять несколько минут)");
-  }
-  function hideQueue() {
-    const el = document.getElementById("hordeQueueBadge");
-    if (el) el.hidden = true;
+  function emitStatus(callback, text) {
+    if (typeof callback === "function") callback(String(text || ""));
   }
   async function jsonFetch(url, options) {
     const response = await fetch(url, options);
@@ -128,6 +102,7 @@
     const model = String(o.model || "").trim();
     if (!model) throw new Error("AI Horde: не выбрана модель.");
     const signal = o.signal || null;
+    const onStatus = typeof o.onStatus === "function" ? o.onStatus : null;
     const apiHeaders = headers(o.apiKey);
     const limits = o.limits || await getLimits(model);
     const requestedContext = Math.max(1024, +o.maxContextLength || limits.maxContextLength || 4096);
@@ -169,7 +144,7 @@
       });
       id = String(submitted.id || "");
       if (!id) throw new Error("AI Horde не вернул ID задания.");
-      showQueue("AI Horde: отправка запроса…");
+      emitStatus(onStatus, "AI Horde: отправка запроса…");
       while (true) {
         await wait(POLL_MS, signal);
         const status = await jsonFetch(API + "/generate/text/status/" + encodeURIComponent(id), {
@@ -177,7 +152,7 @@
           signal: signal || undefined
         });
         if (status.done) {
-          hideQueue();
+          emitStatus(onStatus, "");
           if (status.faulted) throw new Error("AI Horde: задание завершилось с ошибкой.");
           if (!Array.isArray(status.generations) || !status.generations.length) {
             throw new Error("AI Horde завершил задание, но не вернул текст.");
@@ -188,15 +163,15 @@
         }
         if (status.faulted) throw new Error("AI Horde: задание завершилось с ошибкой.");
         if (status.is_possible === false) throw new Error("AI Horde: сейчас нет воркеров, подходящих под модель и ограничения контекста.");
-        showLiveStatus(status);
+        showLiveStatus(status, onStatus);
       }
     } catch (error) {
       if (signal && signal.aborted) {
         cancelTask();
-        hideQueue();
+        emitStatus(onStatus, "");
         throw new DOMException("Generation cancelled", "AbortError");
       }
-      hideQueue();
+      emitStatus(onStatus, "");
       if (error instanceof TypeError && /fetch/i.test(error.message || "")) {
         throw new Error("AI Horde: браузер не смог подключиться. Проверь CORS, соединение и доступность aihorde.net.");
       }
