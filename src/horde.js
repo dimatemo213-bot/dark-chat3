@@ -86,9 +86,10 @@
       const value = {
         maxContextLength: contexts.length ? Math.min.apply(null, contexts) : fallback.maxContextLength,
         maxLength: lengths.length ? Math.min.apply(null, lengths) : fallback.maxLength,
-        workers: matching.length || (modelRow ? (+modelRow.count || 0) : 0),
-        queued: modelRow && Number.isFinite(+modelRow.queued) ? +modelRow.queued : null,
-        eta: modelRow && Number.isFinite(+modelRow.eta) ? +modelRow.eta : null
+        workers: modelRow && modelRow.count != null && Number.isFinite(+modelRow.count) ? +modelRow.count : matching.length,
+        jobs: modelRow && modelRow.jobs != null && Number.isFinite(+modelRow.jobs) ? +modelRow.jobs : null,
+        queued: modelRow && modelRow.queued != null && Number.isFinite(+modelRow.queued) ? +modelRow.queued : null,
+        eta: modelRow && modelRow.eta != null && Number.isFinite(+modelRow.eta) ? +modelRow.eta : null
       };
       cache.set(key, { at: Date.now(), value });
       return value;
