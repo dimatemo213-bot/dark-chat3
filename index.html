@@ -9640,6 +9640,11 @@
     try { am = activeModel(); } catch (e) {}
     const ep = (am && am.ep) || activeEndpoint();
     const model = (am && am.model) || (ep && ep.models[0]);
+    const initialHordeStatus = wrap.querySelector(".hordeStatus");
+    if (ep && ep.horde && initialHordeStatus) {
+      initialHordeStatus.textContent = "AI Horde: отправка запроса…";
+      initialHordeStatus.hidden = false;
+    }
     const genId = reqCtx.reqId;
     genBegin(genId);
     const myStop = genAbort.stopPromise;
