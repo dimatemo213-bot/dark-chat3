@@ -123,6 +123,7 @@
     };
     if (signal) signal.addEventListener("abort", cancelTask, { once: true });
     try {
+      emitStatus(onStatus, "AI Horde: отправка запроса…");
       const submitted = await jsonFetch(API + "/generate/text/async", {
         method: "POST",
         headers: apiHeaders,
@@ -144,7 +145,6 @@
       });
       id = String(submitted.id || "");
       if (!id) throw new Error("AI Horde не вернул ID задания.");
-      emitStatus(onStatus, "AI Horde: отправка запроса…");
       while (true) {
         await wait(POLL_MS, signal);
         const status = await jsonFetch(API + "/generate/text/status/" + encodeURIComponent(id), {
