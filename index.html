@@ -5534,6 +5534,20 @@
       const callWith = async (e2, m2) => {
         try {
           if (!e2) return null;
+          if (e2.horde) {
+            if (!window.DarkHorde || !m2) return null;
+            return await window.DarkHorde.generate({
+              model: m2.id,
+              messages: [
+                { role: "system", content: String(system || "") },
+                { role: "user", content: String(user || "") }
+              ],
+              apiKey: memKey || e2.key || "",
+              maxContextLength: memoryContextBudget(),
+              maxLength: Math.max(200, Math.floor(+o.maxTokens || 1200)),
+              temperature: (typeof o.temperature === "number" ? o.temperature : 0.2)
+            });
+          }
           if (e2.perchance) {
             const txt = await callPerchance([{ role: "system", content: String(system || "") }, { role: "user", content: String(user || "") }], null, { plain: true });
             return String(txt || "").trim() || null;
@@ -8120,6 +8134,22 @@
     try {
       const mm = memoryModelConfig(), ep = mm && mm.ep, model = mm && mm.model;
       if (!ep || !model || !epFree(ep, String(set.memoryKey || "").trim() || ep.key)) return fallback;
+      if (ep.horde) {
+        try {
+          const hordeText = await window.DarkHorde.generate({
+            model: model.id,
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: localSource }
+            ],
+            apiKey: String(set.memoryKey || ep.key || ""),
+            maxContextLength: memoryContextBudget(),
+            maxLength: 2200,
+            temperature: 0.1
+          });
+          return String(hordeText || "").trim() || fallback;
+        } catch (e) { return fallback; }
+      }
       const url = endpointUrl(ep); if (!url) return fallback;
       const headers = { "Content-Type": "application/json" }, key = String(set.memoryKey || "").trim();
       if (key) {
@@ -8257,6 +8287,8 @@
   }
   async function callApi(ep, model, history, onChunk, memoryBrief, signal) {
     if (ep && ep.horde) {
+      callApiReasoning = "";
+      callApiCards = null;
       if (!window.DarkHorde) throw new Error("AI Horde transport не загружен.");
       const sm = sampClean(curSamp());
       const generated = await window.DarkHorde.generate({
