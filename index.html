@@ -10591,9 +10591,10 @@
       try {
         const model = (ep.models || []).find((m) => m.id === set.activeModelId) || (ep.models || [])[0];
         const info = await window.DarkHorde.refreshLimits(model && model.id);
-        const eta = info.eta > 0 ? " · ETA ~" + Math.ceil(info.eta) + " с" : "";
-        const queue = info.queued != null ? " · очередь " + info.queued : "";
-        hordeAvailability.textContent = "Воркеров: " + info.workers + queue + eta + " · контекст до " + info.maxContextLength + " · ответ до " + info.maxLength + " токенов.";
+        const queued = info.queued != null ? info.queued : "—";
+        const jobs = info.jobs != null ? info.jobs : "—";
+        const eta = info.eta != null ? " · ETA ~" + Math.ceil(info.eta) + " с" : "";
+        hordeAvailability.textContent = "Воркеров: " + info.workers + " · В очереди: " + queued + " · в работе: " + jobs + eta + " · контекст до " + info.maxContextLength + " · ответ до " + info.maxLength + " токенов.";
       } catch (e) {
         hordeAvailability.textContent = "Не удалось получить статус воркеров: " + String(e.message || e);
       } finally {
